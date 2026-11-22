@@ -1,0 +1,9 @@
+# Add project dependencies here.
+
+streamlit
+pandas
+numpy
+yfinance
+python-dotenv
+pytest
+plotly

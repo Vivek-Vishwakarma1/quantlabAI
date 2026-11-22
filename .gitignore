@@ -1,0 +1,20 @@
+.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+.DS_Store
+
+# Keep generated data, models, and logs out of Git while preserving folders.
+data/raw/*
+data/processed/*
+data/external/*
+models/*
+logs/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/external/.gitkeep
+!models/.gitkeep
+!logs/.gitkeep
