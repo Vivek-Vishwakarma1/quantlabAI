@@ -1,0 +1,17 @@
+# Default text normalization
+* text=auto
+
+# Python files always use LF
+*.py text eol=lf
+
+# Configuration files
+*.yaml text eol=lf
+*.yml text eol=lf
+*.toml text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.parquet binary
