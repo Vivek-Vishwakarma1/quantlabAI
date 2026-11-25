@@ -83,3 +83,63 @@ def calculate_performance_metrics(
         "total_fees": float(df["transaction_fee"].sum()),
         "market_exposure": float(df["position"].mean()),
     }
+
+
+
+def compare_with_benchmark(
+    metrics_df: pd.DataFrame,
+    strategy_name="SMA_20_50",
+    benchmark_name="BUY_AND_HOLD",
+) -> pd.DataFrame:
+
+    strategy = metrics_df.loc[
+        metrics_df["strategy"] == strategy_name
+    ].copy()
+
+    benchmark = metrics_df.loc[
+        metrics_df["strategy"] == benchmark_name
+    ].copy()
+
+    columns = [
+        "ticker",
+        "total_return",
+        "cagr",
+        "sharpe_ratio",
+        "max_drawdown",
+        "annual_volatility",
+        "final_equity",
+    ]
+
+    comparison = strategy[columns].merge(
+        benchmark[columns],
+        on="ticker",
+        suffixes=("_strategy", "_benchmark"),
+        validate="one_to_one",
+    )
+
+    comparison["excess_return"] = (
+        comparison["total_return_strategy"]
+        - comparison["total_return_benchmark"]
+    )
+
+    comparison["excess_cagr"] = (
+        comparison["cagr_strategy"]
+        - comparison["cagr_benchmark"]
+    )
+
+    comparison["sharpe_improvement"] = (
+        comparison["sharpe_ratio_strategy"]
+        - comparison["sharpe_ratio_benchmark"]
+    )
+
+    comparison["drawdown_improvement"] = (
+        comparison["max_drawdown_strategy"]
+        - comparison["max_drawdown_benchmark"]
+    )
+
+    comparison["equity_difference"] = (
+        comparison["final_equity_strategy"]
+        - comparison["final_equity_benchmark"]
+    )
+
+    return comparison
