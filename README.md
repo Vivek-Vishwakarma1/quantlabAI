@@ -57,3 +57,60 @@ A higher volatility indicates larger price fluctuations, while lower volatility 
 ---
 
 **Note:** All indicators are calculated using historical daily market data. They are intended for quantitative analysis and exploratory research, not as standalone investment recommendations.
+
+
+
+
+## Active Risk Management
+
+QuantLab AI supports configurable risk-controlled
+backtesting using volatility-sensitive position sizing.
+
+### Features
+
+- True Range (TR)
+- Average True Range (ATR)
+- Wilder smoothing
+- Risk-based position sizing
+- Maximum capital allocation
+- Fixed percentage stop-loss
+- ATR-based stop-loss
+- ATR trailing stop-loss
+- Overnight gap execution
+- Same-day entry and exit
+- Re-entry restrictions
+- Individual order ledger
+
+### Execution Model
+
+Signals and ATR are calculated using information
+available at the previous market close.
+
+Entries are executed at the next session's open.
+
+Trailing stop updates become active on the
+following trading session.
+
+Stop-loss orders do not guarantee execution
+at the specified stop price.
+
+### Run Risk Experiments
+
+    python -m quantlab.backtesting.risk_backtest_pipeline
+
+### Experiment Configurations
+
+- Buy and hold
+- SMA 20/50 baseline
+- SMA fixed stop
+- SMA ATR stop
+- SMA ATR trailing stop
+
+### Limitations
+
+The engine uses daily adjusted OHLC data,
+fixed transaction costs and estimated slippage.
+
+Risk budgets represent planned losses rather
+than guaranteed maximum losses.
+

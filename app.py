@@ -1,69 +1,65 @@
-"""QuantLabAI application entry point."""
-
-
 
 import streamlit as st
 
-from quantlab.config import get_settings
+from frontend.views import (
+    overview,
+    strategy_library,
+)
 
 
-# Load application settings
-settings = get_settings()
-
-# Page configuration
 st.set_page_config(
-    page_title=settings.app_name,
+    page_title="QuantLab AI",
     page_icon="📈",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-# Application header
-st.title("📈 QuantLab AI")
 
-st.subheader(
-    "Quantitative Investment Research Platform"
-)
+with st.sidebar:
 
-st.write(
-    "A personal research platform for systematic "
-    "investment strategies and AI-powered market analysis."
-)
+    st.title("QuantLab AI")
 
-# Application information
-col1, col2, col3 = st.columns(3)
+    st.caption(
+        "Quantitative Research Terminal"
+    )
 
-with col1:
-    st.metric("Market", settings.market)
+    st.divider()
 
-with col2:
-    st.metric("Initial Capital", 
-              f"{settings.currency} {settings.initial_capital:,.0f}")
+    page = st.radio(
+        "Navigation",
+        [
+            "Overview",
+            "Market Explorer",
+            "Strategy Lab",
+            "Risk Analytics",
+            "Trade Journal",
+            "Strategy Library",
+            "Financial Indicators",
+            "Research Notes",
+            "Data Explorer",
+        ],
+        label_visibility="collapsed",
+    )
 
-with col3:
-    st.metric("Environment", settings.environment)
+    st.divider()
 
-st.divider()
+    st.caption("Version 0.1.0")
+    st.caption("Research and paper trading only")
 
-# Development status
-st.header("Platform Status")
 
-components = {
-    "Application": "Operational",
-    "Configuration": "Loaded",
-    "Market Data": "Not connected yet",
-    "Strategy Engine": "Under development",
-    "Backtesting Engine": "Under development",
-    "Portfolio Management": "Under development",
-}
+if page == "Overview":
 
-for component, status in components.items():
-    st.write(f"**{component}:** {status}")
+    overview.render()
 
-st.divider()
+elif page == "Strategy Library":
 
-st.info(
-    "Day 1: Core application initialized. "
-    "Market data integration comes next."
-)
+    strategy_library.render()
 
-st.caption("QuantLab AI | Personal Quantitative Research")
+else:
+
+    st.title(page)
+
+    st.info(
+        "This module will be implemented "
+        "in the upcoming frontend phases."
+    )
