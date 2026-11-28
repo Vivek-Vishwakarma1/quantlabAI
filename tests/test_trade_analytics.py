@@ -155,3 +155,36 @@ def test_multiple_tickers():
     assert set(trades["ticker"]) == {
         "TEST", "TEST2"
     }
+
+
+def test_same_day_entry_and_exit():
+
+    orders = pd.DataFrame({
+        "ticker": ["TEST", "TEST"],
+        "strategy": ["SMA_ATR_STOP"] * 2,
+        "date": ["2025-01-01"] * 2,
+        "order_sequence": [1, 2],
+        "trade": ["BUY", "SELL"],
+        "traded_shares": [20, -20],
+        "execution_price": [100, 95],
+        "transaction_fee": [0, 0],
+    })
+
+    # Reverse input to verify execution sorting
+    orders = orders.iloc[::-1]
+
+    completed = reconstruct_completed_trades(
+        orders
+    )
+
+    assert len(completed) == 1
+
+    assert completed.iloc[0]["net_pnl"] == (
+        pytest.approx(-100)
+    )
+
+    assert completed.iloc[0]["trade_return"] == (
+        pytest.approx(-0.05)
+    )
+
+    assert completed.iloc[0]["holding_days"] == 0

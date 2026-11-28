@@ -20,6 +20,7 @@ TRADE_COLUMNS = [
 ]
 
 
+
 def reconstruct_completed_trades(
     orders: pd.DataFrame,
 ) -> pd.DataFrame:
@@ -27,10 +28,14 @@ def reconstruct_completed_trades(
     Convert individual BUY and SELL orders
     into completed round-trip trades.
 
-    Supports the current long-only engine
-    with full entry and full exit.
+    Supports:
+    - Long-only positions
+    - Full entry and full exit
+    - Same-day entry and exit
+    - Multiple tickers and strategies
     """
 
+    # 1. Validate required columns
     required = {
         "ticker",
         "strategy",
@@ -48,14 +53,17 @@ def reconstruct_completed_trades(
 
     orders = orders.copy()
 
+    # 2. Convert dates
     orders["date"] = pd.to_datetime(
         orders["date"], utc=True
     )
 
+    # 3. Keep only executed orders
     orders = orders.loc[
         orders["trade"].isin(["BUY", "SELL"])
     ].copy()
 
+    # 4. Validate numeric columns
     numeric_columns = [
         "traded_shares",
         "execution_price",
@@ -64,7 +72,8 @@ def reconstruct_completed_trades(
 
     for col in numeric_columns:
         orders[col] = pd.to_numeric(
-            orders[col], errors="raise"
+            orders[col],
+            errors="raise",
         )
 
     if not np.isfinite(
@@ -78,22 +87,43 @@ def reconstruct_completed_trades(
     ):
         raise ValueError("Invalid price or fee")
 
-    if orders[
-        ["ticker", "strategy", "date"]
-    ].isna().any().any():
-        raise ValueError("Missing order identifiers")
+    # 5. Support same-day BUY and SELL orders
+    if "order_sequence" not in orders.columns:
+        orders["order_sequence"] = 1
 
-    if orders.duplicated(
-        ["ticker", "strategy", "date"]
-    ).any():
-        raise ValueError("Duplicate order dates")
-
-    orders = orders.sort_values(
-        ["ticker", "strategy", "date"]
+    orders["order_sequence"] = pd.to_numeric(
+        orders["order_sequence"],
+        errors="raise",
     )
 
+    sequence = orders["order_sequence"]
+
+    if (
+        not np.isfinite(sequence).all()
+        or (sequence <= 0).any()
+        or (sequence % 1 != 0).any()
+    ):
+        raise ValueError("Invalid order sequence")
+
+    order_keys = [
+        "ticker",
+        "strategy",
+        "date",
+        "order_sequence",
+    ]
+
+    if orders[order_keys].isna().any().any():
+        raise ValueError("Missing order identifiers")
+
+    if orders.duplicated(order_keys).any():
+        raise ValueError("Duplicate order identifiers")
+
+    orders = orders.sort_values(order_keys)
+
+    # 6. Initialize completed trades
     completed_trades = []
 
+    # 7. Process each ticker and strategy
     for (ticker, strategy), group in orders.groupby(
         ["ticker", "strategy"]
     ):
@@ -102,6 +132,7 @@ def reconstruct_completed_trades(
 
         for row in group.itertuples(index=False):
 
+            # Process BUY order
             if row.trade == "BUY":
 
                 if entry is not None:
@@ -127,6 +158,7 @@ def reconstruct_completed_trades(
                     "cost": entry_cost,
                 }
 
+            # Process SELL order
             elif row.trade == "SELL":
 
                 if entry is None:
@@ -149,11 +181,13 @@ def reconstruct_completed_trades(
                         "Partial exits are not supported"
                     )
 
+                # Calculate net sale proceeds
                 exit_proceeds = (
                     quantity * row.execution_price
                     - row.transaction_fee
                 )
 
+                # Calculate realized profit or loss
                 net_pnl = (
                     exit_proceeds - entry["cost"]
                 )
@@ -167,6 +201,7 @@ def reconstruct_completed_trades(
                     - entry["date"].date()
                 ).days
 
+                # Save completed trade
                 completed_trades.append({
                     "ticker": ticker,
                     "strategy": strategy,
@@ -186,6 +221,7 @@ def reconstruct_completed_trades(
                     "holding_days": holding_days,
                 })
 
+                # Reset position after full exit
                 entry = None
 
         # Any remaining entry represents an open
