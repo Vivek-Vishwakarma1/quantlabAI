@@ -3,7 +3,7 @@ import streamlit as st
 
 from frontend.views import (
     overview,
-    strategy_library,
+    knowledge_hub,
 )
 
 
@@ -35,7 +35,10 @@ with st.sidebar:
             "Trade Journal",
             "Strategy Library",
             "Financial Indicators",
+            "Risk & Performance Library",
+            "Market Data Fundamentals",
             "Research Notes",
+            "Interactive Financial Calculators",
             "Data Explorer",
         ],
         label_visibility="collapsed",
@@ -51,9 +54,13 @@ if page == "Overview":
 
     overview.render()
 
-elif page == "Strategy Library":
+elif page in knowledge_hub.CATEGORIES:
 
-    strategy_library.render()
+    knowledge_hub.render(page)
+
+elif page == "Interactive Financial Calculators":
+
+    knowledge_hub.calculators()
 
 else:
 

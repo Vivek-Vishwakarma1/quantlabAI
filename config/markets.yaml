@@ -1,0 +1,39 @@
+markets:
+  US:
+    name: United States
+    enabled: true
+    currency: USD
+    timezone: America/New_York
+    exchanges:
+      NYSE: XNYS
+      NASDAQ: XNAS
+    benchmark: "^GSPC"
+    providers:
+      - {adapter: nasdaq_listed, exchange: NASDAQ, file: nasdaqlisted.txt}
+      - {adapter: nasdaq_other, exchange: NYSE, file: otherlisted.txt}
+
+  DE:
+    name: Germany
+    enabled: true
+    currency: EUR
+    timezone: Europe/Berlin
+    exchanges:
+      XETRA: XETR
+    benchmark: "^GDAXI"
+    providers:
+      - {adapter: xetra, exchange: XETRA, file: t7-xetr-allTradableInstruments.csv}
+
+  IN:
+    name: India
+    enabled: true
+    currency: INR
+    timezone: Asia/Kolkata
+    exchanges:
+      NSE: XNSE
+      BSE: XBOM
+    benchmark: "^NSEI"
+    providers:
+      - {adapter: nse, exchange: NSE, file: EQUITY_L.csv}
+      - {adapter: bse_csv, exchange: BSE, file: bse_equity.csv}
+
+base_currency: EUR

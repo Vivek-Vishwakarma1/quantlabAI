@@ -1,0 +1,34 @@
+universe:
+  name: global_research
+
+  markets:
+    US:
+      large_cap: 5
+      mid_cap: 5
+      small_cap: 5
+
+    DE:
+      large_cap: 5
+      mid_cap: 5
+      small_cap: 0
+
+    IN:
+      large_cap: 5
+      mid_cap: 5
+      small_cap: 1
+
+  screening:
+    minimum_history_years: 5
+    maximum_stocks_per_sector: 3
+    minimum_daily_dollar_volume_usd: 5000000
+    # Provisional screening thresholds in each market's configured currency.
+    capitalization:
+      US: {mid_cap_min: 2000000000, large_cap_min: 10000000000}
+      DE: {mid_cap_min: 500000000, large_cap_min: 5000000000}
+      IN: {mid_cap_min: 50000000000, large_cap_min: 500000000000}
+
+  ranking:
+    primary: market_cap
+    ascending: false
+
+  refresh_frequency: monthly

@@ -11,6 +11,8 @@ venv/
 data/raw/*
 data/processed/*
 data/external/*
+data/universe/screening_inputs_*.parquet
+data/universe/universe_*.parquet
 models/*
 logs/*
 !data/raw/.gitkeep

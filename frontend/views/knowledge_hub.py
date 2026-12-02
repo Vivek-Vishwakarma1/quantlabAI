@@ -1,29 +1,51 @@
-from pathlib import Path
 import math
+
 import streamlit as st
 import pandas as pd
 
-DOCS = Path(__file__).resolve().parents[2] / 'docs'
+from frontend.data_loader import DOCS_DIR
+from quantlab.risk.position_sizing import calculate_position_size
+from quantlab.risk.risk_metrics import historical_cvar, historical_var, sortino_ratio
+
 CATEGORIES = {'Strategy Library':'strategies','Financial Indicators':'indicators','Risk & Performance Library':'risk','Research Notes':'research','Market Data Fundamentals':'fundamentals'}
 
-def render(category):
+
+def render(category: str) -> None:
+    """Browse, search, and download Markdown notes for a category."""
     st.title(category)
-    files = sorted((DOCS / CATEGORIES[category]).glob('*.md'))
-    if not files:
+    notes = {}
+    for path in sorted((DOCS_DIR / CATEGORIES[category]).glob('*.md')):
+        try:
+            content = path.read_text(encoding='utf-8-sig')
+        except (OSError, UnicodeError):
+            st.warning(f'Could not read {path.name}.')
+            continue
+        if not content.strip():
+            st.warning(f'{path.name} is empty.')
+            continue
+        title = next(
+            (line.lstrip('#').strip() for line in content.splitlines()
+             if line.startswith(('# ', '## ', '### ', '#### ', '##### ', '###### '))
+             and line.lstrip('#').strip()),
+            path.stem,
+        )
+        notes[path] = (title, content)
+
+    if not notes:
         st.info('No notes available.')
         return
-    titles = {f: f.read_text(encoding='utf-8').splitlines()[0].lstrip('# ') for f in files}
-    search = st.text_input('Search notes', key=f'search_{category}').lower()
-    files = [f for f in files if search in f.read_text(encoding='utf-8').lower()]
+    search = st.text_input('Search notes', key=f'search_{category}').strip().casefold()
+    files = [path for path, (_, content) in notes.items() if search in content.casefold()]
     if not files:
         st.info('No matching notes.')
         return
-    path = st.selectbox('Topic', files, format_func=lambda f: titles[f], key=f'topic_{category}')
-    content = path.read_text(encoding='utf-8')
+    path = st.selectbox('Topic', files, format_func=lambda path: notes[path][0], key=f'topic_{category}')
+    _, content = notes[path]
     st.download_button('Download notes', content, file_name=path.name, mime='text/markdown')
     st.markdown(content)
 
-def calculators():
+def calculators() -> None:
+    """Show worked examples for the financial concepts in the notes."""
     st.title('Interactive Financial Calculators')
     st.caption('Educational examples, not trading recommendations. Calculations exclude costs unless specified.')
     topic = st.selectbox('Calculator', ['Returns & CAGR','Moving averages','RSI & MACD','ATR & position sizing','Sharpe & Sortino','Drawdown & Calmar','Historical VaR & CVaR','Trade analytics','Exposure'])
@@ -40,7 +62,8 @@ def calculators():
     elif topic == 'RSI & MACD':
         g=st.number_input('Smoothed gain',min_value=0.,value=2.)
         l=st.number_input('Smoothed loss magnitude',min_value=0.,value=1.)
-        st.metric('RSI',f'{100*g/(g+l):.2f}' if g+l else 'Undefined')
+        rsi = 100 * g / (g + l) if g + l else 50
+        st.metric('RSI', f'{rsi:.2f}')
         fast=st.number_input('Fast EMA',value=105.); slow=st.number_input('Slow EMA',value=100.); signal=st.number_input('Signal EMA',value=3.)
         st.metric('MACD',f'{fast-slow:.2f}'); st.metric('Histogram',f'{fast-slow-signal:.2f}')
     elif topic == 'ATR & position sizing':
@@ -58,21 +81,35 @@ def calculators():
         slip=st.number_input('Exit slippage (%)',min_value=0.,max_value=10.,value=.05)/100
         stop=entry-k*atr
         if not 0<stop<entry: st.warning('Invalid stop distance.'); return
-        q=min(equity*risk/(entry*(1+fee)-stop*(1-slip)*(1-fee)),equity/(entry*(1+fee)))
-        st.metric('Stop',f'${stop:.2f}'); st.metric('Fractional shares',f'{q:.4f}'); st.metric('Entry cost',f'${q*entry*(1+fee):,.2f}')
+        size = calculate_position_size(
+            equity=equity, available_cash=equity, entry_price=entry,
+            stop_price=stop, risk_fraction=risk, transaction_cost=fee,
+            slippage=slip,
+        )
+        st.metric('Stop', f'${size.stop_price:.2f}')
+        st.metric('Fractional shares', f'{size.quantity:.4f}')
+        st.metric('Entry cost', f'${size.capital_required:,.2f}')
+        st.metric('Planned loss at estimated stop fill', f'${size.planned_risk:,.2f}')
         st.caption('Assumes full allocation cap; gap losses may exceed planned risk.')
     elif topic in ['Sharpe & Sortino','Historical VaR & CVaR']:
         raw=st.text_input('Daily returns in %, comma separated','2,-1,2,-1,0')
         try:
-            r=pd.Series([float(x)/100 for x in raw.split(',')]); assert len(r)>=2 and r.map(math.isfinite).all() and (r>=-1).all()
-        except (ValueError,AssertionError): st.error('Enter at least two finite returns, each at least −100%.'); return
+            r = pd.Series([float(value) / 100 for value in raw.split(',')])
+            if len(r) < 2 or not r.map(math.isfinite).all() or (r < -1).any():
+                raise ValueError
+        except ValueError:
+            st.error('Enter at least two finite returns, each at least −100%.')
+            return
         if topic=='Sharpe & Sortino':
-            sd=r.std(); down=(r.clip(upper=0).pow(2).mean()*252)**.5
+            sd = r.std()
+            sortino = sortino_ratio(r)
             st.metric('Sharpe (zero risk-free rate)',f'{r.mean()*252**.5/sd:.3f}' if sd else 'Undefined')
-            st.metric('Sortino',f'{r.mean()*252/down:.3f}' if down else 'Undefined')
+            st.metric('Sortino', f'{sortino:.3f}' if math.isfinite(sortino) else 'Undefined')
+            st.caption('Both ratios use 252 trading sessions per year and a zero target rate.')
         else:
-            confidence=st.selectbox('Confidence',[.95,.99]); threshold=r.quantile(1-confidence)
-            st.metric('VaR',f'{-threshold:.2%}'); st.metric('CVaR',f'{-r[r<=threshold].mean():.2%}')
+            confidence = st.selectbox('Confidence', [.95, .99], format_func=lambda level: f'{level:.0%}')
+            st.metric('Daily VaR', f'{historical_var(r, confidence):.2%}')
+            st.metric('Daily CVaR', f'{historical_cvar(r, confidence):.2%}')
         st.caption('Small samples are illustrative only.')
     elif topic=='Drawdown & Calmar':
         loss=st.slider('Drawdown magnitude (%)',0,99,25)/100
@@ -82,8 +119,12 @@ def calculators():
     elif topic=='Trade analytics':
         raw=st.text_input('Completed trade net P&L in dollars','100,50,-40,-10')
         try:
-            r=pd.Series([float(x) for x in raw.split(',')]); assert r.map(math.isfinite).all()
-        except (ValueError,AssertionError): st.error('Enter finite numbers.'); return
+            r = pd.Series([float(value) for value in raw.split(',')])
+            if not r.map(math.isfinite).all():
+                raise ValueError
+        except ValueError:
+            st.error('Enter finite numbers.')
+            return
         wins=r[r>0].sum(); losses=-r[r<0].sum()
         st.metric('Win rate',f'{(r>0).mean():.2%}'); st.metric('Profit factor',f'{wins/losses:.2f}' if losses else ('Infinite' if wins else 'Undefined')); st.metric('Dollar expectancy',f'${r.mean():.2f}')
     else:

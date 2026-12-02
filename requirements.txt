@@ -10,3 +10,5 @@ plotly
 pyarrow
 pytz
 rich
+PyYAML
+pycountry

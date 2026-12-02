@@ -16,4 +16,18 @@ Equity/cash $10,000, risk 1%, entry $100, stop $95, zero costs: 20 shares, $2,00
 V equity, r risk fraction, p entry, c fee, s stop, l exit slippage, C cash, a allocation cap. Gaps can exceed budget; fractional shares optional.
 
 ## QuantLab implementation
-`quantlab/risk/ and quantlab/backtesting/`
+```python
+from quantlab.risk.position_sizing import calculate_position_size
+
+size = calculate_position_size(
+    equity=10_000,
+    available_cash=10_000,
+    entry_price=100,
+    stop_price=95,
+    risk_fraction=0.01,
+    transaction_cost=0,
+    slippage=0,
+)
+print(size.quantity, size.capital_required, size.planned_risk)
+# 20.0 2000.0 100.0
+```
